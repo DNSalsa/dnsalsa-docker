@@ -83,6 +83,8 @@ jobs:
           old=$(tr -d ' \n' < VERSION)
           new=$(echo "$old" | awk -F. '{print $1"."$2"."$3+1}')
           echo "$new" > VERSION
+          sed -i -E "s|^(USER_AGENT = 'dnsalsa-connector/)[0-9.]+'|\\1$new'|" app/main.py
+          grep -q "^USER_AGENT = 'dnsalsa-connector/$new'" app/main.py
           sed -i "0,/^## /s//## $new\n\n- cloudflared $LATEST.\n\n## /" CHANGELOG.md
           grep -q "$AMD64" Dockerfile && grep -q "$ARM64" Dockerfile
           git diff --stat
@@ -92,7 +94,7 @@ jobs:
           base=$(git rev-parse HEAD)
           gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$branch" >/dev/null 2>&1 || true
           gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$branch" -f sha="$base" >/dev/null
-          additions=$(for f in Dockerfile VERSION CHANGELOG.md; do jq -n --arg path "$f" --arg contents "$(base64 -w0 "$f")" '{path:$path,contents:$contents}'; done | jq -s -c .)
+          additions=$(for f in Dockerfile VERSION CHANGELOG.md app/main.py; do jq -n --arg path "$f" --arg contents "$(base64 -w0 "$f")" '{path:$path,contents:$contents}'; done | jq -s -c .)
           jq -n --arg repo "$GITHUB_REPOSITORY" --arg branch "$branch" --arg oid "$base" --arg msg "$new: cloudflared $LATEST" --argjson additions "$additions" \
             '{query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
               variables: {input: {branch: {repositoryNameWithOwner: $repo, branchName: $branch}, expectedHeadOid: $oid,
