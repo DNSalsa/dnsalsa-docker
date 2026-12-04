@@ -32,7 +32,7 @@ CLOUDFLARED = os.environ.get('DNSALSA_CLOUDFLARED', '/usr/local/bin/cloudflared'
 METRICS = '127.0.0.1:20241'
 # Address Home Assistant sees the tunnel traffic come from, for the reverse proxy steps (see compose.yaml).
 TRUSTED_PROXY = os.environ.get('DNSALSA_TRUSTED_PROXY', '')
-USER_AGENT = 'dnsalsa-connector/1.2.0'   # DNSalsa shows this version to the admin; keep it equal to the release
+USER_AGENT = 'dnsalsa-connector/1.2.1'   # DNSalsa shows this version to the admin; keep it equal to the release
 MISSES_BEFORE_REMOVE = 3   # lookups in a row without an address before its record goes
 
 
