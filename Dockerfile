@@ -6,12 +6,12 @@ FROM alpine:3.23
 ARG TARGETARCH
 # cloudflared from Cloudflare's GitHub releases, checked against a pinned checksum.
 # Updated by .github/workflows/cloudflared.yml (a pull request every time Cloudflare releases a new version).
-ARG CLOUDFLARED_VERSION=2026.12.1
+ARG CLOUDFLARED_VERSION=2026.12.2
 
 RUN apk add --no-cache python3 ca-certificates curl \
  && case "${TARGETARCH}" in \
-      amd64) ARCH=amd64; SUM=0b11d07d65a43a66da5f9a883a8defe8aa5da0d69b4cfcf461601cd32cbf7657 ;; \
-      arm64) ARCH=arm64; SUM=b577984c074b37547753266775915340caf31b43893d26f62093bec172b89ae9 ;; \
+      amd64) ARCH=amd64; SUM=758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2 ;; \
+      arm64) ARCH=arm64; SUM=4dcab96c353485a9b7f3919c2762f2875560553469460c821a696b6f16e2d947 ;; \
       *) echo "Unsupported architecture: ${TARGETARCH}"; exit 1 ;; \
     esac \
  && curl -fsSL -o /usr/local/bin/cloudflared \
