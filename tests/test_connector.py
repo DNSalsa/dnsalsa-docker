@@ -10,6 +10,7 @@ import time
 import types
 import unittest
 import urllib.error
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -424,11 +425,49 @@ class Page(unittest.TestCase):
 class Requests(unittest.TestCase):
     def stub(self, method, headers):
         sent = []
-        return types.SimpleNamespace(command=method, headers=headers, send_error=lambda c: sent.append(c)), sent
+        return types.SimpleNamespace(command=method, headers=headers, send_error=lambda c: sent.append(c),
+                                     _send=lambda c, *a: sent.append(c)), sent
 
     def test_page_open_to_anyone_who_reaches_the_port(self):
         s, _ = self.stub('GET', {'Host': '192.168.1.5:8099'})
         self.assertTrue(main.Handler._allowed(s))
+
+    def test_dns_rebinding_is_refused(self):
+        for host in ('evil.example:8099', 'evil.example', '127.0.0.1.evil.example:8099', 'evil.example.', 'user@evil.example', '', None):
+            for method in ('GET', 'POST'):
+                headers = {} if host is None else {'Host': host, 'Origin': f'http://{host}'}
+                s, sent = self.stub(method, headers)
+                self.assertFalse(main.Handler._allowed(s), f'{method} {host}')
+                self.assertEqual(sent, [403])
+
+    def test_local_names_and_addresses_pass(self):
+        for host in ('127.0.0.1:8099', 'localhost:8099', '[::1]:8099', '192.168.1.5:30099', 'truenas:8099', 'TrueNAS.local:8099', 'nas.lan', 'nas.home.arpa'):
+            s, _ = self.stub('GET', {'Host': host})
+            self.assertTrue(main.Handler._allowed(s), host)
+
+    def test_own_domain_needs_dnsalsa_hosts(self):
+        s, _ = self.stub('GET', {'Host': 'connector.example.nl'})
+        self.assertFalse(main.Handler._allowed(s))
+        main.PAGE_HOSTS.add('connector.example.nl')
+        self.addCleanup(main.PAGE_HOSTS.clear)
+        self.assertTrue(main.Handler._allowed(s))
+
+    def test_rebinding_over_http_shows_no_code(self):
+        url, srv = serve(main.Handler)
+        self.addCleanup(stop, srv)
+        with main.STATE.lock:
+            main.STATE.code, main.STATE.code_expires = 'K7QP-4XM2', time.time() + 600
+        try:
+            for path in ('/', '/status'):
+                req = urllib.request.Request(url + path, headers={'Host': 'evil.example:8099'})
+                with self.assertRaises(urllib.error.HTTPError) as e:
+                    urllib.request.urlopen(req, timeout=5)
+                with e.exception as r:
+                    self.assertEqual(r.code, 403)
+                    self.assertNotIn(b'K7QP-4XM2', r.read())
+        finally:
+            with main.STATE.lock:
+                main.STATE.code = None
 
     def test_another_site_cannot_unpair(self):
         s, sent = self.stub('POST', {'Host': '127.0.0.1:8099', 'Origin': 'https://evil.example'})
