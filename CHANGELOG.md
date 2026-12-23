@@ -1,10 +1,5 @@
 # Changelog
 
-## 1.2.4
-
-- Security: the page only answers to an IP address, `localhost` or a local name such as `truenas` or `truenas.local`. A website could point its own domain at the page (DNS rebinding), read the pairing code and pair the connector with someone else's account.
-- Open the page through your own domain or a reverse proxy? Add that name to the new `DNSALSA_HOSTS`.
-
 ## 1.2.3
 
 - cloudflared 2026.12.2.
