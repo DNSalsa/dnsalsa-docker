@@ -47,10 +47,10 @@ jobs:
           for a in amd64 arm64; do
             curl -fsSL -o "cloudflared-linux-$a" "https://github.com/cloudflare/cloudflared/releases/download/$LATEST/cloudflared-linux-$a"
             sum=$(sha256sum "cloudflared-linux-$a" | cut -d' ' -f1)
-            # Cloudflare lists "cloudflared-linux-amd64: <sha256>" in the release notes; refuse a mismatch.
+            # Cloudflare lists "cloudflared-linux-amd64: <sha256>" in the release notes; refuse a mismatch or a missing one.
             listed=$(printf '%s\n' "$notes" | grep -E "^cloudflared-linux-$a:" | grep -oE '[0-9a-f]{64}' | head -1 || true)
-            if [ -n "$listed" ] && [ "$listed" != "$sum" ]; then echo "Checksum mismatch for $a: $sum vs $listed"; exit 1; fi
-            [ -n "$listed" ] || echo "::warning::No checksum for $a in the release notes; using the downloaded file's."
+            if [ -z "$listed" ]; then echo "::error::No checksum for $a in the release notes of $LATEST; not updating. Check the release by hand."; exit 1; fi
+            if [ "$listed" != "$sum" ]; then echo "::error::Checksum mismatch for $a: $sum vs $listed"; exit 1; fi
             echo "$a=$sum" >> "$GITHUB_OUTPUT"
           done
           chmod +x cloudflared-linux-amd64 && ./cloudflared-linux-amd64 --version

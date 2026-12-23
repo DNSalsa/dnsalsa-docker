@@ -67,6 +67,7 @@ Update with `docker compose pull && docker compose up -d`. Changes are in [`CHAN
 | `DNSALSA_TRUSTED_PROXY` | empty | Address shown in the Home Assistant steps |
 | `DNSALSA_NAME` | container hostname | Name shown in the dashboard when you enter the code |
 | `DNSALSA_PORT` | `8099` | Port of the page |
+| `DNSALSA_HOSTS` | empty | Your own domain names for the page, comma-separated. IP addresses and local names (`truenas`, `truenas.local`) always work |
 
 The state (the tunnel token) lives in the `dnsalsa-connector` volume, readable only by the container's user. Remove the volume to forget the pairing.
 

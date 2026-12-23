@@ -32,7 +32,10 @@ CLOUDFLARED = os.environ.get('DNSALSA_CLOUDFLARED', '/usr/local/bin/cloudflared'
 METRICS = '127.0.0.1:20241'
 # Address Home Assistant sees the tunnel traffic come from, for the reverse proxy steps (see compose.yaml).
 TRUSTED_PROXY = os.environ.get('DNSALSA_TRUSTED_PROXY', '')
-USER_AGENT = 'dnsalsa-connector/1.2.3'   # DNSalsa shows this version to the admin; keep it equal to the release
+USER_AGENT = 'dnsalsa-connector/1.2.4'   # DNSalsa shows this version to the admin; keep it equal to the release
+# Extra names the page answers to, comma-separated: for a reverse proxy or your own domain in front of it.
+PAGE_HOSTS = {h.strip().lower().rstrip('.') for h in os.environ.get('DNSALSA_HOSTS', '').split(',') if h.strip()}
+LOCAL_SUFFIXES = ('.local', '.localhost', '.lan', '.internal', '.home.arpa')   # can't be registered on the internet
 MISSES_BEFORE_REMOVE = 3   # lookups in a row without an address before its record goes
 
 
@@ -691,13 +694,34 @@ def save_settings(form):
     STATE.ddns.wake.set()   # apply now
 
 
+def host_ok(header):
+    """Does this Host header name this machine? Against DNS rebinding: a website that points its own domain at this
+    page could otherwise read the pairing code. IP addresses and names that only exist on a local network pass."""
+    try:
+        host = (urllib.parse.urlsplit('//' + (header or '').strip()).hostname or '').rstrip('.')
+    except ValueError:
+        return False
+    if not host:
+        return False
+    try:
+        ipaddress.ip_address(host)
+        return True
+    except ValueError:
+        return '.' not in host or host.endswith(LOCAL_SUFFIXES) or host in PAGE_HOSTS
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
     def _allowed(self):
         """Docker's port mapping decides who reaches this page; compose.yaml binds it to 127.0.0.1.
-        Pairing and unpairing are POSTs, so a page on another site can't trigger them without this check."""
+        The Host check stops DNS rebinding. Pairing and unpairing are POSTs, so a page on another site can't
+        trigger them without the Origin check."""
+        if not host_ok(self.headers.get('Host')):
+            self._send(403, 'This page only answers to an IP address or a local name. Using your own domain? '
+                            'Add it to DNSALSA_HOSTS.', 'text/plain; charset=utf-8')
+            return False
         if self.command == 'POST':
             origin = self.headers.get('Origin')
             host = self.headers.get('Host', '')
